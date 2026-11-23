@@ -4,24 +4,22 @@ import time
 
 import numpy as np
 import matplotlib
-import cv2
 
 SAVE = "--save" in sys.argv
 if SAVE:
     matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+import cv2
 
 import argparse
 
-from robotics import (D_DEFAULT as d, forward_kinematics, origins, inverse_kinematics,
-                      jacobian_stylus, jacobian_camera, reduced_jacobian, ik_path, is_reachable, T04, T05)
+from robotics import (D_DEFAULT as d, ik_path, T04, T05)
 from robotics.hardware import Robot, SimRobot
-import cv2
 from robotics.basic_opencv import open_camera, grab
 from robotics.coordinate_transformations import img_to_world, camera_pose_for_transform
 from robotics.mnms_recognition import detect_red_mnms
 from robotics.line_recontion import detect_line
-from robotics.trajectory import QuinticTrajectory
+from robotics.trajectory import QuinticTrajectory, bungee_jump
 
 # ---- Robot and camera calibrations ---------------------------------------
 CALIB = dict(
@@ -56,7 +54,7 @@ def main():
         # ----- Home the robot ----
 
         LOOK_Q = np.deg2rad([0, -45, 0, -135])
-        robot.move_q(LOOK_Q, wait = True) #home
+        robot.move_q(LOOK_Q, wait = True)
         frame = grab(cap)
 
         # ----- Find points of interest in image plane ----
@@ -67,6 +65,8 @@ def main():
                 frame = grab(cap)
                 uv_points, _ = detect_red_mnms(frame)
             uv_points = uv_points[:,0:2]
+            uv_points = bungee_jump(uv_points)
+            
             plane_z = TABLE_Z + 5.0
 
         else:
