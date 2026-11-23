@@ -28,7 +28,9 @@ CALIB = dict(
 )
 TABLE_Z = 0.0                    # [mm] height of the table surface in frame 0
 # Camera intrinsics (placeholder -- get real values with cv2.calibrateCamera)
-K = np.array([[600.0, 0, 320], [0, 600.0, 240], [0, 0, 1]])
+K = np.array([[600.0,     0, 320], 
+              [0,     600.0, 240], 
+              [0,         0,   1]])
 # ---------------------------------------------------------------------------
 
 
