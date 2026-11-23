@@ -162,7 +162,8 @@ def main():
 
     while True:
         frame = grab(cap)
-        curve, dbg = detect_line(frame, return_debug=True)
+        curve, dbg = detect_line(frame, n_out=10,return_debug=True)
+        
         view = np.hstack([draw_line(frame, curve),
                           cv2.cvtColor(dbg["mask"], cv2.COLOR_GRAY2BGR)])
         cv2.imshow("cam", view)
