@@ -26,11 +26,15 @@ class QuinticTrajectory:
     """
 
     def __init__(self, q_via, qd_via, times):
+        # Formatting
         self.times = np.asarray(times, dtype=float)
         q_via, qd_via = np.asarray(q_via), np.asarray(qd_via)
+
+        # This is the quintic equation coefficients
         nseg, nj = len(times) - 1, q_via.shape[1]
-        # A[seg] is 6 x nj (same layout as MATLAB A(:,:,seg))
-        self.A = np.zeros((nseg, 6, nj))
+        self.A = np.zeros((nseg, 6, nj)) 
+
+        # The quintic equation is evaluated.
         for s in range(nseg):
             for k in range(nj):
                 self.A[s, :, k] = quintic_coeffs(
@@ -39,12 +43,14 @@ class QuinticTrajectory:
                     q_via[s + 1, k], qd_via[s + 1, k], 0.0)
 
     def segment(self, t):
+        # Find the index of A to use at time t
         s = int(np.searchsorted(self.times, t, side="right")) - 1
         return min(max(s, 0), len(self.A) - 1)
 
     def evaluate(self, t):
         """Return (q, qd, qdd) at time t."""
-        A = self.A[self.segment(t)]
+        A = self.A[self.segment(t)]  # Get the relevant A matrix
+        
         tv = np.array([1, t, t**2, t**3, t**4, t**5])
         tvd = np.array([0, 1, 2*t, 3*t**2, 4*t**3, 5*t**4])
         tvdd = np.array([0, 0, 2, 6*t, 12*t**2, 20*t**3])
