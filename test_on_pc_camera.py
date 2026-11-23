@@ -16,7 +16,6 @@ import argparse
 from robotics import (D_DEFAULT as d, forward_kinematics, origins, inverse_kinematics,
                       jacobian_stylus, jacobian_camera, reduced_jacobian,
                       circle_points, ik_path, circle_trajectory, is_reachable, T04)
-from robotics.dynamics import build_model
 from robotics.hardware import Robot, SimRobot
 import cv2
 from robotics.basic_opencv import open_camera, grab
