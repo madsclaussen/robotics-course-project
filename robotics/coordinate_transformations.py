@@ -3,7 +3,7 @@ import cv2
 
 
 # ---------------- Projection ----------------
-def to_world(px, K, dist, T_wc, plane_z=0.0):
+def img_to_world(px, K, dist, T_wc, plane_z=0.0):
     """Pixels (N,2) -> 3D points (N,3) on the world plane z = plane_z.
  
     K, dist : camera intrinsics and distortion coefficients
@@ -19,14 +19,14 @@ def to_world(px, K, dist, T_wc, plane_z=0.0):
  
     px = np.asarray(px, dtype=np.float64).reshape(-1, 1, 2)
     xy_n = cv2.undistortPoints(px, K, dist).reshape(-1, 2)      # normalized, z_c = 1
-    rays_c = np.column_stack([xy_n, np.ones(len(xy_n))])         # (N,3) camera frame
-    rays_w = rays_c @ R_wc.T                                     # (N,3) world frame
+    rays_c = np.column_stack([xy_n, np.ones(len(xy_n))])         # (N,3) image point on normalized place z_c = 1
+    rays_w = rays_c @ R_wc.T                                     # (N,3) A direction vector for the world plan
  
-    dz = rays_w[:, 2]
+    dz = rays_w[:, 2]                                            # world-z change per unit s
     valid = np.abs(dz) > 1e-9                                    # not parallel to the plane
     s = np.full(len(dz), np.nan)
-    s[valid] = (plane_z - c_w[2]) / dz[valid]                    # depth along optical axis
-    valid &= s > 0                                               # plane is in front of the camera
+    s[valid] = (plane_z - c_w[2]) / dz[valid]                    # solve c_z + s*dz = plane_z; s = depth along optical axis
+    valid &= s > 0                                               # intersection in front of the camera
     s[~valid] = np.nan
  
     return c_w + s[:, None] * rays_w

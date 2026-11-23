@@ -16,12 +16,11 @@ import argparse
 from robotics import (D_DEFAULT as d, forward_kinematics, origins, inverse_kinematics,
                       jacobian_stylus, jacobian_camera, reduced_jacobian,
                       circle_points, ik_path, circle_trajectory, is_reachable, T04)
-from robotics.dynamics import build_model
 from robotics.hardware import Robot, SimRobot
 import cv2
 from robotics.basic_opencv import open_camera, grab
 from robotics.coordinate_transformations import pixel_to_plane
-from robotics.line_recontion import segment_line, uv_coordinates
+from robotics.line_recontion import detect_line
 
 # ---- calibrate these on your robot ---------------------------------------
 CALIB = dict(
@@ -79,8 +78,7 @@ def main():
 
         while True:
             frame = grab(cap)
-            edges = segment_line(frame)
-            uv = uv_coordinates(edges)
+            curve = detect_line(frame, n_out = 10)
             
 
             cv2.imshow("cam", segment_line(frame))
