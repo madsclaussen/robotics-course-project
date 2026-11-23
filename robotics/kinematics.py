@@ -96,6 +96,10 @@ def inverse_kinematics(p, x4z=0.0, d=D_DEFAULT, elbow_up=True):
     q4 = psi - np.pi / 2 - q2 - q3
     return np.array([q1, q2, q3, q4])
 
+def ik_path(P, x4z=0.0, d=D_DEFAULT):
+    """Inverse kinematics for each column of P -> (n x 4) joint array."""
+    return np.array([inverse_kinematics(P[:, i], x4z, d) for i in range(P.shape[1])])
+
 
 def is_reachable(p, x4z=0.0, d=D_DEFAULT):
     """True if the wrist point is within reach of links 2+3."""
