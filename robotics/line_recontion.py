@@ -12,6 +12,39 @@ from .kinematics import CAM_OFFSET_DEFAULT, D_DEFAULT, T05
 # of (u, v) pixel coordinates along the line (or None if no line was found).
 # ---------------------------------------------------------------------------
 
+
+def detect_line(frame, n_out=100, return_debug=False, **seg_kw):
+    """Full pipeline: frame -> ordered, smoothed line in pixel coordinates.
+
+    Returns curve (n_out x 2 array of (u, v)) or None.
+    With return_debug=True returns (curve, steps) where `steps` holds every
+    intermediate result of `segment_line` plus skeleton and ordered.
+    """
+    steps = {}
+    mask = segment_line(frame, steps=steps, **seg_kw)
+    skel = morph_skeleton(mask)
+    ordered = order_skeleton(skel)
+    curve = fit_curve(ordered, n_out=n_out) if len(ordered) else None
+    if return_debug:
+        steps.update(skeleton=skel, ordered=ordered)
+        return curve, steps
+    return curve
+
+
+def draw_line(frame, curve, color=(0, 0, 255), thickness=2):
+    """Overlay the fitted curve on a copy of the frame (for cv2.imshow)."""
+    out = frame.copy()
+    if out.ndim == 2:
+        out = cv2.cvtColor(out, cv2.COLOR_GRAY2BGR)
+    if curve is not None:
+        pts = np.round(curve).astype(np.int32).reshape(-1, 1, 2)
+        cv2.polylines(out, [pts], False, color, thickness)
+        cv2.circle(out, tuple(pts[0, 0]), 6, (0, 255, 0), -1)    # start
+        cv2.circle(out, tuple(pts[-1, 0]), 6, (255, 0, 0), -1)   # end
+    return out
+
+
+
 def remove_background_from_line(frame, blur=5, bg_ksize=41, steps=None):
     """How much darker each pixel is than its local paper background (uint8).
     The background is estimated with a morphological closing whose kernel is
@@ -193,39 +226,6 @@ def fit_curve(points, n_out=100, smooth=None, step=5):
     arc = np.r_[0, np.cumsum(np.linalg.norm(np.diff(dense, axis=0), axis=1))]
     t = np.interp(np.linspace(0, arc[-1], n_out), arc, np.linspace(0, 1, len(dense)))
     return np.array(splev(t, tck)).T
-
-
-def detect_line(frame, n_out=100, return_debug=False, **seg_kw):
-    """Full pipeline: frame -> ordered, smoothed line in pixel coordinates.
-
-    Returns curve (n_out x 2 array of (u, v)) or None.
-    With return_debug=True returns (curve, steps) where `steps` holds every
-    intermediate result of `segment_line` plus skeleton and ordered.
-    """
-    steps = {}
-    mask = segment_line(frame, steps=steps, **seg_kw)
-    skel = morph_skeleton(mask)
-    ordered = order_skeleton(skel)
-    curve = fit_curve(ordered, n_out=n_out) if len(ordered) else None
-    if return_debug:
-        steps.update(skeleton=skel, ordered=ordered)
-        return curve, steps
-    return curve
-
-
-def draw_line(frame, curve, color=(0, 0, 255), thickness=2):
-    """Overlay the fitted curve on a copy of the frame (for cv2.imshow)."""
-    out = frame.copy()
-    if out.ndim == 2:
-        out = cv2.cvtColor(out, cv2.COLOR_GRAY2BGR)
-    if curve is not None:
-        pts = np.round(curve).astype(np.int32).reshape(-1, 1, 2)
-        cv2.polylines(out, [pts], False, color, thickness)
-        cv2.circle(out, tuple(pts[0, 0]), 6, (0, 255, 0), -1)    # start
-        cv2.circle(out, tuple(pts[-1, 0]), 6, (255, 0, 0), -1)   # end
-    return out
-
-
 
 
 def uv_coordinates(edges):
