@@ -150,7 +150,8 @@ def main():
         frame = cv2.imread(args.image, cv2.IMREAD_GRAYSCALE)
         if frame is None:
             raise IOError(f"could not read {args.image}")
-        curve, dbg = detect_line(frame, return_debug=True)
+        curve, dbg = detect_line(frame, n_out = 10, return_debug=True)
+        print("curve", curve)
         plot_result(frame, curve, dbg)
         return
 
@@ -163,7 +164,8 @@ def main():
     while True:
         frame = grab(cap)
         curve, dbg = detect_line(frame, n_out=10,return_debug=True)
-        
+
+
         view = np.hstack([draw_line(frame, curve),
                           cv2.cvtColor(dbg["mask"], cv2.COLOR_GRAY2BGR)])
         cv2.imshow("cam", view)
@@ -172,6 +174,7 @@ def main():
             plot_result(frame, curve, dbg)
         elif key == ord("q"):
             break
+    print("curve:", curve)
 
     cap.release()
     cv2.destroyAllWindows()
