@@ -1,4 +1,15 @@
 # -------- Camera pose stuff
+import numpy as np
+
+from .kinematics import CAM_OFFSET_DEFAULT, D_DEFAULT, T05
+from .basic_opencv import uv_coordinates
+
+# Columns = optical axes expressed in frame 5:
+#   x_c (image right) = -y5, y_c (image down) = -z5, z_c (forward) = x5.
+# This is a guess -- verify on the robot (move an object right in the image
+# and check which way the back-projected point moves).
+R_5C_DEFAULT = np.column_stack([[0, -1, 0], [0, 0, -1], [1, 0, 0]]).astype(float)
+
 def pixels_to_plane(uv, K, q, plane_z=0.0, **pose_kw):
     """Back-project N pixels (N x 2 array of [u, v]) onto the plane z = plane_z [mm].
 
@@ -32,10 +43,6 @@ def image_to_plane(binary, K, q, plane_z=0.0, **pose_kw):
     points, valid = pixels_to_plane(uv, K, q, plane_z, **pose_kw)
     return points[valid]
 
-def uv_coordinates(edges):
-    """"Takes the input image and returns coordinates of non black elements"""
-    v, u = np.nonzero(edges)
-    return np.column_stack((u, v))
 
 
 def camera_pose(q, d=D_DEFAULT, cam_offset=CAM_OFFSET_DEFAULT, R_5c=R_5C_DEFAULT):

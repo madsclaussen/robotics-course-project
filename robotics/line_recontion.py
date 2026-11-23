@@ -1,47 +1,7 @@
-"""Camera helpers for Problem 11 (OpenCV).
-
-Geometry: the camera sits at frame 5. `R_5C` gives the orientation of the
-camera's optical frame (OpenCV convention: x right, y down, z forward) in
-frame 5. The default assumes the camera looks along x5 (the stylus
-direction). Calibrate it (and the intrinsics K) on the real robot.
-"""
 import numpy as np
 import cv2
 
 from .kinematics import CAM_OFFSET_DEFAULT, D_DEFAULT, T05
-
-# Columns = optical axes expressed in frame 5:
-#   x_c (image right) = -y5, y_c (image down) = -z5, z_c (forward) = x5.
-# This is a guess -- verify on the robot (move an object right in the image
-# and check which way the back-projected point moves).
-R_5C_DEFAULT = np.column_stack([[0, -1, 0], [0, 0, -1], [1, 0, 0]]).astype(float)
-
-
-def open_camera(index=0, width=None, height=None):
-    cap = cv2.VideoCapture(index)
-    if width:
-        cap.set(cv2.CAP_PROP_FRAME_WIDTH, width)
-    if height:
-        cap.set(cv2.CAP_PROP_FRAME_HEIGHT, height)
-    if not cap.isOpened():
-        raise IOError(f"Camera {index} could not be opened")
-    return cap
-
-
-def grab(cap, flush=3):
-    """Read a fresh frame (drop a few buffered ones after the robot moved)."""
-    for _ in range(flush):
-        cap.grab()
-    ok, frame = cap.read()
-    if not ok:
-        raise IOError("Camera read failed")
-    return cv2.cvtColor(frame,cv2.COLOR_BGR2GRAY)
-
-def _to_gray(frame):
-    """Accept either a BGR or an already-grayscale frame."""
-    if frame.ndim == 3:
-        return cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
-    return frame
 
 # ---------------------------------------------------------------------------
 # Line following: dark curve on white paper
@@ -52,7 +12,7 @@ def _to_gray(frame):
 # of (u, v) pixel coordinates along the line (or None if no line was found).
 # ---------------------------------------------------------------------------
 
-def line_contrast(frame, blur=5, bg_ksize=41, steps=None):
+def remove_background_from_line(frame, blur=5, bg_ksize=41, steps=None):
     """How much darker each pixel is than its local paper background (uint8).
     The background is estimated with a morphological closing whose kernel is
     wider than the line.
@@ -65,10 +25,10 @@ def line_contrast(frame, blur=5, bg_ksize=41, steps=None):
     contrast = cv2.subtract(background, gray)
     if steps is not None:
         steps.update(gray=gray, background=background, contrast=contrast)
-    return contrast
+    return clean_line
 
 
-def segment_line(frame, blur=5, bg_ksize=41, thresh=None, min_contrast=25,
+def segment_line(frame, blur=5, bg_ksize=41, thresh=None, min_thresh=25,
                  open_ksize=3, close_ksize=7, min_area=150, steps=None):
     """Binary mask (uint8, 0/255) of the dark line on the bright paper.
 
@@ -79,16 +39,20 @@ def segment_line(frame, blur=5, bg_ksize=41, thresh=None, min_contrast=25,
     """
     if steps is None:
         steps = {}
-    contrast = line_contrast(frame, blur, bg_ksize, steps=steps)
 
+    # The contrast is basically a way to remove the background
+    clean_line = remove_background_from_line(frame, blur, bg_ksize, steps=steps)
+
+    # Do clever thresholding, but with a minimum of 25
     otsu = None
     if thresh is None:
-        otsu, _ = cv2.threshold(contrast, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
-        thresh = max(otsu, min_contrast)
-    _, mask = cv2.threshold(contrast, thresh, 255, cv2.THRESH_BINARY)
-    steps.update(otsu=otsu, thresh=thresh, min_contrast=min_contrast,
+        otsu, _ = cv2.threshold(clean_line, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
+        thresh = max(otsu, min_thresh)
+    _, mask = cv2.threshold(clean_line, thresh, 255, cv2.THRESH_BINARY)
+    steps.update(otsu=otsu, thresh=thresh, min_thresh=min_thresh,
                  thresholded=mask)
 
+    # Do opening and closing to fix some basic stuff.
     if open_ksize:   # remove small noise
         k = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (open_ksize, open_ksize))
         mask = cv2.morphologyEx(mask, cv2.MORPH_OPEN, k)
@@ -98,6 +62,7 @@ def segment_line(frame, blur=5, bg_ksize=41, thresh=None, min_contrast=25,
         mask = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, k)
     steps["closed"] = mask
 
+    # Find the biggest blob
     n, labels, stats, _ = cv2.connectedComponentsWithStats(mask, connectivity=8)
     areas = stats[1:, cv2.CC_STAT_AREA]
     best = 1 + int(np.argmax(areas)) if n > 1 else None
@@ -261,3 +226,9 @@ def draw_line(frame, curve, color=(0, 0, 255), thickness=2):
     return out
 
 
+
+
+def uv_coordinates(edges):
+    """"Takes the input image and returns coordinates of non black elements"""
+    v, u = np.nonzero(edges)
+    return np.column_stack((u, v))

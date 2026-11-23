@@ -19,7 +19,7 @@ from robotics import (D_DEFAULT as d, forward_kinematics, origins, inverse_kinem
 from robotics.dynamics import build_model
 from robotics.hardware import Robot, SimRobot
 import cv2
-from robotics.vision_recognition import open_camera, grab, pixel_to_plane, find_edges, uv_coordinates
+from robotics.basic_opencv import open_camera, grab, pixel_to_plane, find_edges, uv_coordinates
 
 # ---- calibrate these on your robot ---------------------------------------
 CALIB = dict(
