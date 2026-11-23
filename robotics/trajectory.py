@@ -3,6 +3,29 @@ import numpy as np
 
 from .kinematics import D_DEFAULT, inverse_kinematics
 
+def bungee_jump(world_points, height=30):
+    """World points (N, 3) -> world points (2N-1, 3) with a "jump" point between each pair.
+
+    Between each pair of consecutive points an extra point is inserted:
+        - X and Y: the midpoint of the two points
+        - Z: the mean of the two heights plus `height`
+
+    height : extra lift at the midpoint, in the same units as world_points (mm)
+
+    Returns new_world_points (2N-1, 3). N < 2 returns the input unchanged (as a copy).
+    """
+    P = np.asarray(world_points, dtype=float).reshape(-1, 3)
+    if len(P) < 2:
+        return P.copy()
+
+    mid = (P[:-1] + P[1:]) / 2.0          # (N-1, 3) midpoints
+    mid[:, 2] += height                   # lift the midpoints
+
+    out = np.empty((2 * len(P) - 1, 3))
+    out[0::2] = P                         # originals at even indices
+    out[1::2] = mid                       # jump points at odd indices
+    return out
+
 def quintic_coeffs(t0, tf, q0, v0, a0, qf, vf, af):
     """Coefficients a0..a5 of a quintic polynomial meeting the boundary conditions."""
     M = np.array([
