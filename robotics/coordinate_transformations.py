@@ -2,7 +2,7 @@
 import numpy as np
 
 from .kinematics import CAM_OFFSET_DEFAULT, D_DEFAULT, T05
-from .basic_opencv import uv_coordinates
+from .line_recontion import uv_coordinates
 
 # Columns = optical axes expressed in frame 5:
 #   x_c (image right) = -y5, y_c (image down) = -z5, z_c (forward) = x5.

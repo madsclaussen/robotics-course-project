@@ -19,7 +19,8 @@ from robotics import (D_DEFAULT as d, forward_kinematics, origins, inverse_kinem
 from robotics.dynamics import build_model
 from robotics.hardware import Robot, SimRobot
 import cv2
-from robotics.basic_opencv import open_camera, grab, detect_line, draw_line
+from robotics.basic_opencv import open_camera, grab
+from robotics.line_recontion import detect_line, draw_line
 
 # ---- calibrate these on your robot ---------------------------------------
 CALIB = dict(
@@ -87,11 +88,11 @@ def plot_result(frame, curve, dbg):
     a.hist(c, bins=np.arange(257), color="tab:purple", log=True)
     if dbg["otsu"] is not None:
         a.axvline(dbg["otsu"], color="tab:blue", ls="--", label=f"Otsu = {dbg['otsu']:.0f}")
-    a.axvline(dbg["min_contrast"], color="0.5", ls="--", label=f"min_contrast = {dbg['min_contrast']}")
+    a.axvline(dbg["min_thresh"], color="0.5", ls="--", label=f"min_thresh = {dbg['min_thresh']}")
     a.axvline(dbg["thresh"], color="tab:red", lw=2, label=f"used = {dbg['thresh']:.0f}")
     a.set_xlim(0, max(int(c.max()) + 5, dbg["thresh"] + 10))
     a.set_xlabel("contrast"); a.set_ylabel("pixel count (log)")
-    a.set_title("5. contrast histogram & threshold\nthresh = max(Otsu, min_contrast)", fontsize=10)
+    a.set_title("5. contrast histogram & threshold\nthresh = max(Otsu, min_thresh)", fontsize=10)
     a.legend(fontsize=8)
 
     show(5, dbg["thresholded"], f"6. contrast > {dbg['thresh']:.0f}")

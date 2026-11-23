@@ -79,7 +79,8 @@ def main():
 
 def run_camera(robot, index):
     import cv2
-    from robotics.basic_opencv import open_camera, pixel_to_plane
+    from robotics.basic_opencv import open_camera
+    from robotics.coordinate_transformations import pixel_to_plane
 
     cap = open_camera(index)
     clicked = {}

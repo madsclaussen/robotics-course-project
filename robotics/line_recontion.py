@@ -1,7 +1,7 @@
 import numpy as np
 import cv2
 
-from .kinematics import CAM_OFFSET_DEFAULT, D_DEFAULT, T05
+from .basic_opencv import _to_gray
 
 # ---------------------------------------------------------------------------
 # Line following: dark curve on white paper
@@ -55,9 +55,9 @@ def remove_background_from_line(frame, blur=5, bg_ksize=41, steps=None):
         gray = cv2.GaussianBlur(gray, (blur, blur), 0)
     k = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (bg_ksize, bg_ksize))
     background = cv2.morphologyEx(gray, cv2.MORPH_CLOSE, k)
-    contrast = cv2.subtract(background, gray)
+    clean_line = cv2.subtract(background, gray)
     if steps is not None:
-        steps.update(gray=gray, background=background, contrast=contrast)
+        steps.update(gray=gray, background=background, contrast=clean_line)
     return clean_line
 
 
@@ -65,8 +65,8 @@ def segment_line(frame, blur=5, bg_ksize=41, thresh=None, min_thresh=25,
                  open_ksize=3, close_ksize=7, min_area=150, steps=None):
     """Binary mask (uint8, 0/255) of the dark line on the bright paper.
 
-    Thresholds `line_contrast` (illumination-independent). thresh=None uses
-    Otsu's method, but never below `min_contrast` grey levels, so an empty
+    Thresholds `remove_background_from_line` (illumination-independent). thresh=None uses
+    Otsu's method, but never below `min_thresh` grey levels, so an empty
     sheet of paper gives an empty mask instead of amplified noise. Only the
     largest connected blob is kept (removes specks, paper texture, ...).
     """
