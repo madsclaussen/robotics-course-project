@@ -1,26 +1,7 @@
 """Path and trajectory planning (Problems 3, 6, 7)."""
 import numpy as np
 
-from .kinematics import D_DEFAULT, inverse_kinematics, joint_velocities
-
-CIRCLE_CENTER = np.array([150.0, 0.0, 120.0])  # [mm]
-CIRCLE_RADIUS = 32.0                           # [mm]
-
-
-def circle_points(n=37, center=CIRCLE_CENTER, radius=CIRCLE_RADIUS):
-    """Problem 3: n points (phi = 0..2pi inclusive) on a circle in the y-z plane.
-
-    Returns (phis, P) where P is 3 x n.
-    """
-    phis = np.linspace(0, 2 * np.pi, n)
-    P = center[:, None] + radius * np.vstack([np.zeros(n), np.cos(phis), np.sin(phis)])
-    return phis, P
-
-
-def ik_path(P, x4z=0.0, d=D_DEFAULT):
-    """Inverse kinematics for each column of P -> (n x 4) joint array."""
-    return np.array([inverse_kinematics(P[:, i], x4z, d) for i in range(P.shape[1])])
-
+from .kinematics import D_DEFAULT, inverse_kinematics
 
 def quintic_coeffs(t0, tf, q0, v0, a0, qf, vf, af):
     """Coefficients a0..a5 of a quintic polynomial meeting the boundary conditions."""
@@ -36,7 +17,7 @@ def quintic_coeffs(t0, tf, q0, v0, a0, qf, vf, af):
 
 
 class QuinticTrajectory:
-    """Piecewise quintic joint trajectory through via points (Problem 6).
+    """Piecewise quintic joint trajectory through via points.
 
     q_via  : (m x 4) joint positions at the via points
     qd_via : (m x 4) joint velocities at the via points
@@ -73,14 +54,3 @@ class QuinticTrajectory:
         """Evaluate on an array of times -> q, qd, qdd each (4 x len(tsim))."""
         out = np.array([np.column_stack(self.evaluate(t)) for t in tsim])  # N x 4 x 3
         return out[:, :, 0].T, out[:, :, 1].T, out[:, :, 2].T
-
-
-def circle_trajectory(d=D_DEFAULT, idx=(0, 9, 18, 27, 36), times=(0, 2, 4, 6, 8)):
-    """Problem 6 set-up: 4 quintic segments through phi = 0, pi/2, pi, 3pi/2, 2pi."""
-    phis, P = circle_points()
-    q_circ = ik_path(P, 0.0, d)
-    # Cartesian velocity constraints at the via points [mm/s]
-    V = np.array([[0, 0, 0], [0, -27, 0], [0, 0, -27], [0, 27, 0], [0, 0, 0]], dtype=float)
-    q_via = q_circ[list(idx)]
-    qd_via = np.array([joint_velocities(q_via[i], V[i], 0.0, d) for i in range(len(idx))])
-    return QuinticTrajectory(q_via, qd_via, times), q_via, qd_via
