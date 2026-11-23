@@ -3,7 +3,7 @@ import cv2
 
 
 # ---------------- Projection ----------------
-def img_to_world(px, K, dist, T_wc, plane_z=0.0):
+def img_to_world(uv, K, dist, T_wc, plane_z=0.0):
     """Pixels (N,2) -> 3D points (N,3) on the world plane z = plane_z.
  
     K, dist : camera intrinsics and distortion coefficients
@@ -15,10 +15,11 @@ def img_to_world(px, K, dist, T_wc, plane_z=0.0):
     camera_pose). NaN rows where the ray misses the plane (parallel or behind
     the camera).
     """
+    # Extract the rotation and center point of the camera
     R_wc, c_w = T_wc[:3, :3], T_wc[:3, 3]
  
-    px = np.asarray(px, dtype=np.float64).reshape(-1, 1, 2)
-    xy_n = cv2.undistortPoints(px, K, dist).reshape(-1, 2)      # normalized, z_c = 1
+    uv = np.asarray(uv, dtype=np.float64).reshape(-1, 1, 2)
+    xy_n = cv2.undistortPoints(uv, K, dist).reshape(-1, 2)      # normalized, z_c = 1
     rays_c = np.column_stack([xy_n, np.ones(len(xy_n))])         # (N,3) image point on normalized place z_c = 1
     rays_w = rays_c @ R_wc.T                                     # (N,3) A direction vector for the world plan
  
