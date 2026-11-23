@@ -98,6 +98,9 @@ def inverse_kinematics(p, x4z=0.0, d=D_DEFAULT, elbow_up=True):
 
 def ik_path(P, x4z=0.0, d=D_DEFAULT):
     """Inverse kinematics for each column of P -> (n x 4) joint array."""
+    for i in range(P.shape[1]):
+        if not is_reachable(P[:, i], x4z, d):
+            raise ValueError(f"point {P[:, i]} not reachable with x4z={x4z}")
     return np.array([inverse_kinematics(P[:, i], x4z, d) for i in range(P.shape[1])])
 
 

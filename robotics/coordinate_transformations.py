@@ -1,5 +1,7 @@
 import numpy as np
 import cv2
+from .kinematics import T05
+
 
 
 # ---------------- Projection ----------------
@@ -30,4 +32,16 @@ def img_to_world(px, K, dist, T_wc, plane_z=0.0):
     s[~valid] = np.nan
  
     return c_w + s[:, None] * rays_w
+
+
+# Optical camera axes expressed in frame 5 (columns): x_c = image right,
+# y_c = image down, z_c = optical axis = x5 (along the stylus).
+# Verify the first two columns on the robot.
+R_5C = np.column_stack([[0, -1, 0], [0, 0, -1], [1, 0, 0]]).astype(float)
+
+def camera_pose_for_transform(q):
+    """4x4 pose of the OpenCV camera frame in the world frame, for joint angles q."""
+    T = T05(q).copy()
+    T[:3, :3] = T[:3, :3] @ R_5C
+    return T
  

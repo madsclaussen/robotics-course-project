@@ -19,7 +19,7 @@ def grab(cap, flush=3):
     ok, frame = cap.read()
     if not ok:
         raise IOError("Camera read failed")
-    return cv2.cvtColor(frame,cv2.COLOR_BGR2GRAY)
+    return frame
 
 def _to_gray(frame):
     """Accept either a BGR or an already-grayscale frame."""
