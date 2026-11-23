@@ -43,12 +43,6 @@ def _to_gray(frame):
         return cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
     return frame
 
-
-def find_edges(frame):
-    """Kept for backwards compatibility: binary mask of the dark line."""
-    return segment_line(frame)
-
-
 # ---------------------------------------------------------------------------
 # Line following: dark curve on white paper
 #
@@ -60,14 +54,8 @@ def find_edges(frame):
 
 def line_contrast(frame, blur=5, bg_ksize=41, steps=None):
     """How much darker each pixel is than its local paper background (uint8).
-
     The background is estimated with a morphological closing whose kernel is
-    wider than the line: the closing "erases" the thin dark line but keeps
-    slow brightness changes (vignetting, shadows, lighting gradients). The
-    difference background - image (a "black-hat" filter) is therefore large
-    on the line and ~0 everywhere else, independent of the illumination.
-    bg_ksize must be clearly larger than the line width in pixels.
-    If `steps` is a dict, the intermediate images are stored in it.
+    wider than the line.
     """
     gray = _to_gray(frame)
     if blur:
@@ -88,10 +76,6 @@ def segment_line(frame, blur=5, bg_ksize=41, thresh=None, min_contrast=25,
     Otsu's method, but never below `min_contrast` grey levels, so an empty
     sheet of paper gives an empty mask instead of amplified noise. Only the
     largest connected blob is kept (removes specks, paper texture, ...).
-
-    If `steps` is a dict, every intermediate result is stored in it:
-    gray, background, contrast, otsu, thresh, thresholded, opened, closed,
-    labels, best_label, areas, mask.
     """
     if steps is None:
         steps = {}
@@ -277,82 +261,3 @@ def draw_line(frame, curve, color=(0, 0, 255), thickness=2):
     return out
 
 
-def pixels_to_plane(uv, K, q, plane_z=0.0, **pose_kw):
-    """Back-project N pixels (N x 2 array of [u, v]) onto the plane z = plane_z [mm].
-
-    Returns (points, valid):
-        points : N x 3 array of points in the base frame (NaN where invalid)
-        valid  : boolean mask, False where the ray is parallel to / points away from the plane
-    """
-    uv = np.asarray(uv, dtype=float).reshape(-1, 2)
-    T = camera_pose(q, **pose_kw)
-    R, c0 = T[:3, :3], T[:3, 3]
-
-    uv1 = np.column_stack((uv, np.ones(len(uv))))      # N x 3 homogeneous pixels
-    rays_c = np.linalg.solve(K, uv1.T)                  # 3 x N rays in camera frame
-    rays_0 = R @ rays_c                                 # 3 x N rays in base frame
-
-    dz = rays_0[2]
-    valid = np.abs(dz) > 1e-9
-    s = np.full(len(uv), np.nan)
-    s[valid] = (plane_z - c0[2]) / dz[valid]
-    valid &= s > 0
-
-    points = c0[:, None] + s * rays_0                   # 3 x N
-    points = points.T
-    points[~valid] = np.nan
-    return points, valid
-
-
-def image_to_plane(binary, K, q, plane_z=0.0, **pose_kw):
-    """White pixels in a binary image -> 3D points on the plane, in the base frame."""
-    uv = uv_coordinates(binary)
-    points, valid = pixels_to_plane(uv, K, q, plane_z, **pose_kw)
-    return points[valid]
-
-def uv_coordinates(edges):
-    """"Takes the input image and returns coordinates of non black elements"""
-    v, u = np.nonzero(edges)
-    return np.column_stack((u, v))
-
-
-def camera_pose(q, d=D_DEFAULT, cam_offset=CAM_OFFSET_DEFAULT, R_5c=R_5C_DEFAULT):
-    """4x4 pose of the optical camera frame in the base frame."""
-    T = T05(q, d, cam_offset).copy()
-    T[:3, :3] = T[:3, :3] @ R_5c
-    return T
-
-
-def pixel_to_plane(u, v, K, q, plane_z=0.0, **pose_kw):
-    """Back-project pixel (u, v) onto the horizontal plane z = plane_z [mm].
-
-    Returns the 3D point in the base frame, or None if the ray is parallel
-    to / pointing away from the plane.
-    """
-    T = camera_pose(q, **pose_kw)
-    ray_c = np.linalg.solve(K, [u, v, 1.0])
-    ray_0 = T[:3, :3] @ ray_c
-    c0 = T[:3, 3]
-    if abs(ray_0[2]) < 1e-9:
-        return None
-    s = (plane_z - c0[2]) / ray_0[2]
-    return None if s <= 0 else c0 + s * ray_0
-
-
-def triangulate(rays):
-    """Least-squares intersection of rays [(origin, direction), ...] from several
-    poses (Hint 2: depth from multiple end-effector poses)."""
-    A = np.zeros((3, 3))
-    b = np.zeros(3)
-    for c, r in rays:
-        r = r / np.linalg.norm(r)
-        P = np.eye(3) - np.outer(r, r)
-        A += P
-        b += P @ c
-    return np.linalg.solve(A, b)
-
-
-def pixel_ray(u, v, K, q, **pose_kw):
-    """(origin, direction) of the viewing ray of pixel (u, v) in the base frame."""
-    T = camera_pose(q, **pose_kw)
-    return T[:3, 3], T[:3, :3] @ np.linalg.solve(K, [u, v, 1.0])
