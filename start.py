@@ -67,7 +67,7 @@ def main():
             uv_points = uv_points[:,0:2]
             uv_points = bungee_jump(uv_points)
             
-            plane_z = TABLE_Z + 5.0
+            plane_z = TABLE_Z + 15.0
 
         else:
             uv_points = detect_line(frame, n_out = 10)

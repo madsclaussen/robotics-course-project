@@ -16,11 +16,12 @@ frame_height = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
 print(f'width:{frame_width}, height: {frame_height}')
 
 time.sleep(1)
+for j in range(10): ret, frame = cap.read()
 
 frames = []
 if cap.isOpened():
     for i in range(0,AMOUNT_OF_FRAMES):
-        for j in range(5): ret, frame = cap.read()
+        for j in range(10): ret, frame = cap.read()
 
         if ret:
             print(f"[{i}]: showing frame")
