@@ -1,7 +1,7 @@
 """Path and trajectory planning (Problems 3, 6, 7)."""
 import numpy as np
 
-from .kinematics import D_DEFAULT, inverse_kinematics
+from .kinematics import D_DEFAULT, inverse_kinematics, joint_velocities
 
 def bungee_jump(world_points, height=30):
     """World points (N, 3) -> world points (2N-1, 3) with a "jump" point between each pair.
@@ -25,6 +25,25 @@ def bungee_jump(world_points, height=30):
     out[0::2] = P                         # originals at even indices
     out[1::2] = mid                       # jump points at odd indices
     return out
+
+def via_velocities(P, q_via, times, x4z_dot=0.0, d=D_DEFAULT):
+    """Joint velocities at the via points that make the tip move along the path.
+
+    P      : (N, 3) Cartesian via points of the tip [mm]
+    q_via  : (N, 4) joint configurations at those points (from ik_path)
+    times  : (N,) times of the via points
+
+    The tip velocity at each interior via point is the central difference
+    (P[i+1] - P[i-1]) / (t[i+1] - t[i-1]), i.e. tangent to the path, and it is
+    mapped to joint space with the reduced Jacobian. Start and end are at rest.
+    """
+    P, q_via, times = np.asarray(P, float), np.asarray(q_via, float), np.asarray(times, float)
+    qd_via = np.zeros_like(q_via)
+    for i in range(1, len(P) - 1):
+        v = (P[i + 1] - P[i - 1]) / (times[i + 1] - times[i - 1])
+        qd_via[i] = joint_velocities(q_via[i], v, x4z_dot, d)
+    return qd_via
+
 
 def quintic_coeffs(t0, tf, q0, v0, a0, qf, vf, af):
     """Coefficients a0..a5 of a quintic polynomial meeting the boundary conditions."""

@@ -19,7 +19,7 @@ from robotics.basic_opencv import open_camera, grab
 from robotics.coordinate_transformations import img_to_world, camera_pose_for_transform
 from robotics.mnms_recognition import detect_red_mnms
 from robotics.line_recontion import detect_line
-from robotics.trajectory import QuinticTrajectory, bungee_jump
+from robotics.trajectory import QuinticTrajectory, bungee_jump, via_velocities
 
 # ---- Robot and camera calibrations ---------------------------------------
 CALIB = dict(
@@ -79,10 +79,10 @@ def main():
             plane_z = TABLE_Z + 10
 
             for point in uv_points:
-                cv2.circle(frame, center=(int(point[0]), int(point[1])), radius=20, color=(255,255,255), thickness= 5)
+                cv2.circle(frame, center=(int(point[0]), int(point[1])), radius=20, color=(255,255,255), thickness= 10)
 
             cv2.imshow("cam", frame)
-            cv2.waitKey(1000)
+            cv2.waitKey(5000)
 
         else:
             uv_points = detect_line(frame, n_out = 10)
@@ -93,15 +93,16 @@ def main():
 
 
         # ----- Go from image to world points --------
-
+        print(robot.read_q())
         camera_pose = camera_pose_for_transform(robot.read_q())
         print("\n\nCamerapose\n", camera_pose,"\n")
+
         world_points = img_to_world(uv_points, K = K, dist = dist, T_wc = camera_pose, plane_z = plane_z)
         x4z = -1
         
         print("\n\nWorld points",world_points, "\n")
         if args.task == "mnm":
-            world_points = bungee_jump(world_points, 20)
+            world_points = bungee_jump(world_points, 40)
 
         if np.isnan(world_points).any():
             raise RuntimeError("ray missed the table - check viewing pose")
@@ -115,15 +116,44 @@ def main():
 
         q_via = ik_path(world_points.T, x4z = x4z)
 
-        time_end = 15.0
+        time_end = 10.0
         tsim  = np.arange(0., time_end, 0.1) 
 
-        trajectory = QuinticTrajectory(
-            q_via = q_via, 
-            qd_via = np.zeros_like(q_via),
-            times = np.linspace(0., time_end, len(q_via))
-            )
+        times = np.linspace(0., time_end, len(q_via))
 
+        if args.task != "mnm":
+            qd_via = via_velocities(world_points, q_via, times)
+        else:
+            qd_via = np.zeros_like(q_via)
+
+        trajectory = QuinticTrajectory(
+            q_via = q_via,
+            qd_via = qd_via,
+            times = times
+            )
+        current_q = robot.read_q()
+        current_q[3] = np.deg2rad(90)
+        robot.move_q(current_q, wait=True)
+        robot.move_q(q_via[0], wait=True)                        # land exactly on the end point
+        
+        t0 = time.time()
+        while (t := time.time() - t0) <= time_end:
+            q, _, _ = trajectory.evaluate(t)
+            robot.move_q(q, wait=False)
+            
+            frame = grab(cap, flush=0)
+            cv2.imshow("cam", frame)
+            if cv2.waitKey(1) & 0xFF == ord("q"):
+                break
+        robot.move_q(q_via[-1], wait=True)                        # land exactly on the end point
+
+        cap.release()
+        cv2.destroyAllWindows()
+    robot.move_q([0,-0.1,0,0])
+    robot.close()
+
+
+""" 
         Q, Qd, Qdd = trajectory.sample(tsim)
 
         if (Q < CALIB["q_min"][:, None]).any() or (Q > CALIB["q_max"][:, None]).any():
@@ -144,13 +174,10 @@ def main():
 
             frame = grab(cap, flush = 0)
             cv2.imshow("cam", frame)
-            if cv2.waitKey(1) & 0xFF == ord("q"):
+            if cv2.waitKey(1) & 0xFF == ord("q"): 
                 break
-
-        cap.release()
-        cv2.destroyAllWindows()
-    robot.move_q([0,-0.1,0,0])
-    robot.close()
+                
+"""
 
 
 if __name__ == "__main__":

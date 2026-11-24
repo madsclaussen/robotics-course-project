@@ -10,8 +10,8 @@ import numpy as np
 # Link lengths from Figure 1 [mm]: d1 (base height), d2, d3, d4 (stylus)
 D_DEFAULT = np.array([102.5, 93.0, 93.0, 65.0])
 # Camera (frame 5) offset expressed in frame 4 [mm]
-CAM_OFFSET_DEFAULT = np.array([-15.0, 28.0, 18.0])
-STYLUS_OFFSET_DEFAULT = np.array([0.0, -15.0, 0.0])
+CAM_OFFSET_DEFAULT = np.array([-15.0, 28.0, 15.0])
+STYLUS_OFFSET_DEFAULT = np.array([0.0, 15.0, 0.0])
 
 
 def dh_transform(theta, d, a, alpha):
@@ -38,7 +38,7 @@ def link_transforms(q, d=D_DEFAULT, cam_offset=CAM_OFFSET_DEFAULT, stylus_offset
         dh_transform(q1, d1, 0.0, np.pi / 2),
         dh_transform(q2 + np.pi / 2, 0.0, d2, 0.0),
         dh_transform(q3, 0.0, d3, 0.0),
-
+        dh_transform(q4, 0, d4, 0) @ H34os,
         H45,
     ]
 
