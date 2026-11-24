@@ -131,9 +131,11 @@ def main():
             qd_via = qd_via,
             times = times
             )
-        current_q = robot.read_q()
-        current_q[3] = np.deg2rad(90)
-        robot.move_q(current_q, wait=True)
+        
+        if args.task != "mnm":
+            current_q = q_via[0]
+            current_q[3] = np.deg2rad(90)
+            robot.move_q(current_q, wait=True)
         robot.move_q(q_via[0], wait=True)                        # land exactly on the end point
         
         t0 = time.time()
