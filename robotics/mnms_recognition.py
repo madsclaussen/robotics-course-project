@@ -4,9 +4,9 @@ import cv2
 
 # ---------------- Detection ----------------
 def detect_red_mnms(frame,
-                    red_hue_max=17, red_hue_wrap=230, sat_min=150, val_min=60,
-                    min_radius=12, max_radius=28,
-                    hough_p1=100, hough_p2=12, min_dist=25,
+                    red_hue_max=15, red_hue_wrap=255, sat_min=62, val_min=42,
+                    min_radius=20, max_radius=50,
+                    hough_p1=77, hough_p2=15, min_dist=30,
                     refine_centroid=True):
     """Find red M&Ms in a BGR frame.
     Hue limits are HSV_FULL (0-255); red wraps past 0, so hue 0..red_hue_max

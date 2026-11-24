@@ -13,7 +13,7 @@ import cv2
 
 import argparse
 
-from robotics import (D_DEFAULT as d, ik_path, T04, T05)
+from robotics import (D_DEFAULT as d, ik_path, T04, T05, inverse_kinematics)
 from robotics.hardware import Robot, SimRobot
 from robotics.basic_opencv import open_camera, grab
 from robotics.coordinate_transformations import img_to_world, camera_pose_for_transform
@@ -53,60 +53,88 @@ def main():
 
         # ----- Home the robot ----
 
-        LOOK_Q = np.deg2rad([0, -45, 0, -135])
-        robot.move_q(LOOK_Q, wait = True)
         frame = grab(cap)
+        cv2.imshow("cam", frame)
+        cv2.waitKey(500)
+
+        LOOK_Q = inverse_kinematics(np.array([100.,0.,180.]), -1)
+        robot.move_q(LOOK_Q, wait = True)
+        print("checkpoint2")
+
+
+        cv2.waitKey(2000)
+        frame = grab(cap, flush=20)
+        cv2.imshow("cam", frame)
+        cv2.waitKey(2000)
 
         # ----- Find points of interest in image plane ----
 
         if args.task == "mnm":
-            uv_points, _ = detect_red_mnms(frame)
+            uv_points, mask = detect_red_mnms(frame)
             while len(uv_points) == 0:
                 frame = grab(cap)
-                uv_points, _ = detect_red_mnms(frame)
+                uv_points, mask = detect_red_mnms(frame)
             uv_points = uv_points[:,0:2]
-            uv_points = bungee_jump(uv_points)
-            
-            plane_z = TABLE_Z + 15.0
+            print("\n\nUv points \n", uv_points)            
+            plane_z = TABLE_Z + 10
+            cv2.imshow("cam", mask)
+            cv2.waitKey(2000)
 
         else:
             uv_points = detect_line(frame, n_out = 10)
             while uv_points is None:
                 frame = grab(cap)
                 uv_points = detect_line(frame, n_out = 10)
-            plane_z = TABLE_Z 
+            plane_z = TABLE_Z
 
 
         # ----- Go from image to world points --------
 
         camera_pose = camera_pose_for_transform(robot.read_q())
+        print("\n\nCamerapose\n", camera_pose,"\n")
         world_points = img_to_world(uv_points, K = K, dist = dist, T_wc = camera_pose, plane_z = plane_z)
         x4z = -1
+        
+        print("\n\nWorld points",world_points, "\n")
+        if args.task == "mnm":
+            world_points = bungee_jump(world_points, 20)
 
         if np.isnan(world_points).any():
             raise RuntimeError("ray missed the table - check viewing pose")
-        
+
+        print("\n\nWorld points",world_points, "\n")
+
         # ---- Generate path -------
+        world_points[:,2] += 0
+        current_point = T04(robot.read_q())[:3, 3]
+        world_points = np.vstack([current_point, world_points])
 
         q_via = ik_path(world_points.T, x4z = x4z)
 
-        tsim  = np.arange(0., 10., 1/30) 
+        time_end = 15.0
+        tsim  = np.arange(0., time_end, 1/30) 
         n_segments = 5
 
         trajectory = QuinticTrajectory(
             q_via = q_via, 
             qd_via = np.zeros_like(q_via),
-            times = np.linspace(0., 10., len(q_via))
+            times = np.linspace(0., time_end, len(q_via))
             )
 
         Q, Qd, Qdd = trajectory.sample(tsim)
 
         if (Q < CALIB["q_min"][:, None]).any() or (Q > CALIB["q_max"][:, None]).any():
+            print(Q)
             raise RuntimeError("trajectory exceeds joint limits")
 
+        print("Starting, Going to first via point")
         # ---- Go through the path
-        robot.move_q(q_via[0], wait=True)
+
+        frame = grab(cap, flush = 0)
+        cv2.imshow("cam", frame)
+        cv2.waitKey(1000)
         t0 = time.time()
+
         for t, q in zip(tsim, Q.T):
             time.sleep(max(0.0, t0 + t - time.time()))
             robot.move_q(q, wait= False)
@@ -118,6 +146,8 @@ def main():
 
         cap.release()
         cv2.destroyAllWindows()
+    robot.move_q([0,-0.1,0,0])
+    robot.close()
 
 
 if __name__ == "__main__":
