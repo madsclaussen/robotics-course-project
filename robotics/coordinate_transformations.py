@@ -51,7 +51,7 @@ def img_to_world(uv, K, dist, T_wc, plane_z=0.0):
 # Optical camera axes expressed in frame 5 (columns): x_c = image right,
 # y_c = image down, z_c = optical axis = x5 (along the stylus).
 # Verify the first two columns on the robot.
-R_5C = np.column_stack([[0, 0, -1], [0, -1, 0], [1, 0, 0]]).astype(float)
+R_5C = np.column_stack([[0, 0, 1], [0, -1, 0], [1, 0, 0]]).astype(float)
 
 def camera_pose_for_transform(q):
     """4x4 pose of the OpenCV camera frame in the world frame, for joint angles q."""

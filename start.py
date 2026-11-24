@@ -62,10 +62,10 @@ def main():
         print("checkpoint2")
 
 
-        cv2.waitKey(2000)
+        cv2.waitKey(1000)
         frame = grab(cap, flush=20)
         cv2.imshow("cam", frame)
-        cv2.waitKey(2000)
+        cv2.waitKey(1000)
 
         # ----- Find points of interest in image plane ----
 
@@ -77,8 +77,12 @@ def main():
             uv_points = uv_points[:,0:2]
             print("\n\nUv points \n", uv_points)            
             plane_z = TABLE_Z + 10
-            cv2.imshow("cam", mask)
-            cv2.waitKey(2000)
+
+            for point in uv_points:
+                cv2.circle(frame, center=(int(point[0]), int(point[1])), radius=20, color=(255,255,255), thickness= 5)
+
+            cv2.imshow("cam", frame)
+            cv2.waitKey(1000)
 
         else:
             uv_points = detect_line(frame, n_out = 10)
@@ -112,8 +116,7 @@ def main():
         q_via = ik_path(world_points.T, x4z = x4z)
 
         time_end = 15.0
-        tsim  = np.arange(0., time_end, 1/30) 
-        n_segments = 5
+        tsim  = np.arange(0., time_end, 0.1) 
 
         trajectory = QuinticTrajectory(
             q_via = q_via, 
