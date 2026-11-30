@@ -23,8 +23,8 @@ from robotics.trajectory import QuinticTrajectory, bungee_jump, via_velocities
 
 # ---- Robot and camera calibrations ---------------------------------------
 CALIB = dict(
-    signs=(1, 1, 1, 1),          # flip a sign if the joint moves the wrong way
-    offsets=(0, 0, 0, 0),        # [rad] so that commanded q=0 is the Figure-1 pose
+    signs=(1, 1, 1, 1),
+    offsets=(0, 0, 0, 0),
     q_min=np.deg2rad([-150, -100, -150, -150]),
     q_max=np.deg2rad([150, 100, 150, 150]),
     speed=80,
@@ -136,7 +136,7 @@ def main():
             current_q = q_via[0]
             current_q[3] = np.deg2rad(90)
             robot.move_q(current_q, wait=True)
-        robot.move_q(q_via[0], wait=True)                        # land exactly on the end point
+        robot.move_q(q_via[0], wait=True)
         
         t0 = time.time()
         while (t := time.time() - t0) <= time_end:
@@ -147,7 +147,7 @@ def main():
             cv2.imshow("cam", frame)
             if cv2.waitKey(1) & 0xFF == ord("q"):
                 break
-        robot.move_q(q_via[-1], wait=True)                        # land exactly on the end point
+        robot.move_q(q_via[-1], wait=True)
 
         cap.release()
         cv2.destroyAllWindows()
