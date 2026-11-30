@@ -6,8 +6,7 @@ import cv2
 def detect_red_mnms(frame,
                     red_hue_max=15, red_hue_wrap=255, sat_min=62, val_min=42,
                     min_radius=20, max_radius=50,
-                    hough_p1=77, hough_p2=15, min_dist=30,
-                    refine_centroid=True):
+                    hough_p1=77, hough_p2=15, min_dist=30):
     """Find red M&Ms in a BGR frame.
     Hue limits are HSV_FULL (0-255); red wraps past 0, so hue 0..red_hue_max
     and red_hue_wrap..255 both count as red.
@@ -33,19 +32,5 @@ def detect_red_mnms(frame,
                                param1=hough_p1, param2=hough_p2,
                                minRadius=min_radius, maxRadius=max_radius)
     detections = (circles[0] if circles is not None else np.empty((0, 3))).astype(np.float32)
-
-    if refine_centroid and len(detections):
-        n, labels, stats, cents = cv2.connectedComponentsWithStats(mask)
-        h, w = mask.shape
-        uv = np.round(detections[:, :2]).astype(int)
-        lbls = labels[np.clip(uv[:, 1], 0, h - 1), np.clip(uv[:, 0], 0, w - 1)]
-        counts = np.bincount(lbls, minlength=n)
-        for i, lbl in enumerate(lbls):
-            # Skip if the centre is outside the mask, or the blob holds several
-            # circles (touching M&Ms): keep the Hough result for those
-            if lbl == 0 or counts[lbl] > 1:
-                continue
-            detections[i, :2] = cents[lbl]
-            detections[i, 2] = np.sqrt(stats[lbl, cv2.CC_STAT_AREA] / np.pi)
 
     return detections, mask
